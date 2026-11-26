@@ -144,6 +144,8 @@ export class Aircraft {
     this.speed = 0;
     this.throttle = 0;
     this.fuel = 1;
+    this.hull = 1; // airframe integrity; hard landings chip it away
+    this.hardLanding = 0; // damage dealt by the last touchdown (0 = gentle)
     this.grounded = true;
     this.crashed = false;
     this.crashReason = '';
@@ -182,6 +184,8 @@ export class Aircraft {
     this.speed = 0;
     this.throttle = 0;
     this.fuel = 1;
+    this.hull = 1;
+    this.hardLanding = 0;
     this.grounded = true;
     this.crashed = false;
     this.crashReason = '';
@@ -195,6 +199,8 @@ export class Aircraft {
     this.roll = 0;
     this.speed = speed;
     this.throttle = throttle;
+    this.hull = 1;
+    this.hardLanding = 0;
     this.grounded = false;
     this.crashed = false;
     this.crashReason = '';
@@ -253,6 +259,30 @@ export class Aircraft {
       const overRunway = runway && runway.contains(this.position.x, this.position.z);
       const gentle = this.verticalSpeed > -3.2 && Math.abs(this.roll) < 0.25 && this.speed < 48;
       if (overRunway && gentle) {
+        this.grounded = true;
+        this.position.y = ground + 1.35;
+        this.pitch = 0;
+        this.roll = 0;
+        return 'landed';
+      }
+      // Hard but survivable touchdown on the strip: the airframe takes the
+      // hit instead of the sortie ending. Past the survivable band it is
+      // still a crash, as before.
+      if (
+        overRunway &&
+        !gentle &&
+        this.verticalSpeed > -7 &&
+        Math.abs(this.roll) < 0.5 &&
+        this.speed < 65
+      ) {
+        const dmg = 0.25 + (Math.abs(this.roll) > 0.35 ? 0.1 : 0);
+        this.hull = Math.max(0, this.hull - dmg);
+        this.hardLanding = dmg;
+        if (this.hull <= 0) {
+          this.crashed = true;
+          this.crashReason = 'Airframe broke apart on a hard landing';
+          return 'crashed';
+        }
         this.grounded = true;
         this.position.y = ground + 1.35;
         this.pitch = 0;

@@ -31,6 +31,8 @@
     <div class="hud-bar"><div id="hud-throttle-fill" class="hud-fill throttle"></div></div>
     <div class="hud-row"><span class="hud-label">FUEL</span><span class="hud-value" id="hud-fuel-val">100%</span></div>
     <div class="hud-bar"><div id="hud-fuel-fill" class="hud-fill fuel"></div></div>
+    <div class="hud-row"><span class="hud-label">HULL</span><span class="hud-value" id="hud-hull-val">100%</span></div>
+    <div class="hud-bar"><div id="hud-hull-fill" class="hud-fill hull"></div></div>
     <div class="hud-row"><span class="hud-label">SCORE</span><span class="hud-value" id="hud-score">0000</span></div>
     <div class="hud-row"><span class="hud-label">RINGS</span><span class="hud-value" id="hud-rings">0 / 8</span></div>
   </div>
@@ -42,7 +44,7 @@
 
   <div id="hud-message" class="hud-message"></div>
   <div id="hud-banner" class="hud-banner">LANGIT NUSANTARA</div>
-  <div class="hud-controls">W/S pitch · A/D bank · SHIFT/CTRL throttle · C camera · P pause · M mute</div>
+  <div class="hud-controls">W/S pitch · A/D bank · SHIFT/CTRL throttle · C camera · T day/dusk · P pause · M mute</div>
 </div>
 
 <!-- Menu overlay -->
@@ -53,7 +55,8 @@
     <div class="overlay-sub">Island Hopper — fly the Elang Laut across Kepulauan Senja</div>
     <p class="overlay-text">Eight golden rings wait over the volcano, the islets and the open sea.
       Thread them all, then bring her home to Runway 27. Watch your fuel —
-      a gentle touchdown tops the tanks up.</p>
+      a gentle touchdown tops the tanks up, a hard one damages the hull.
+      Or skip the course and free-fly the islands with no rings at all.</p>
     <div class="controls-grid">
       <div><b>W / ↑</b><span>pitch up</span></div>
       <div><b>S / ↓</b><span>pitch down</span></div>
@@ -62,9 +65,11 @@
       <div><b>SHIFT</b><span>throttle up</span></div>
       <div><b>CTRL</b><span>throttle down</span></div>
       <div><b>C</b><span>chase / cockpit</span></div>
+      <div><b>T</b><span>day / dusk</span></div>
       <div><b>P</b><span>pause</span></div>
     </div>
     <button id="btn-fly" class="btn-primary">FLY THE SORTIE</button>
+    <button id="btn-fly-free" class="btn-secondary">FREE FLY — NO RINGS</button>
     <div class="overlay-foot">An original game · no network · keyboard + mouse</div>
   </div>
 </div>

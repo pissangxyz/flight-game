@@ -109,6 +109,8 @@ html, body {
 .hud-fill.throttle { background: linear-gradient(90deg, #2ea8ff, #7fe7ff); width: 0%; }
 .hud-fill.fuel { background: linear-gradient(90deg, #ffb020, #ffd34d); width: 100%; }
 .hud-fill.fuel.low { background: linear-gradient(90deg, #ff4d2e, #ff8a5e); }
+.hud-fill.hull { background: linear-gradient(90deg, #34d399, #7fe7b0); width: 100%; }
+.hud-fill.hull.low { background: linear-gradient(90deg, #ff4d2e, #ff8a5e); }
 
 .hud-att-wrap {
   position: absolute;

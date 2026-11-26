@@ -11,6 +11,7 @@ export class Input {
     this.onRestart = null;
     this.onCamera = null;
     this.onMute = null;
+    this.onTimeOfDay = null;
     this.onAnyKey = null;
     window.addEventListener('keydown', (e) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
@@ -21,6 +22,7 @@ export class Input {
         if (e.key === 'r' || e.key === 'R') this.onRestart?.();
         if (e.key === 'c' || e.key === 'C') this.onCamera?.();
         if (e.key === 'm' || e.key === 'M') this.onMute?.();
+        if (e.key === 't' || e.key === 'T') this.onTimeOfDay?.();
         this.onAnyKey?.();
       }
       this.keys.add(e.key.toLowerCase());

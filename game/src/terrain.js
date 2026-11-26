@@ -168,23 +168,82 @@ function buildCloudLayer(scene, seed) {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
   };
-  for (let i = 0; i < 42; i++) {
-    const mat = new THREE.SpriteMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0.45 + rnd() * 0.4,
-      depthWrite: false,
-    });
-    const spr = new THREE.Sprite(mat);
+  // Volumetric clusters: each cloud is 4-7 overlapping sprites at slightly
+  // different depths, heights and opacities, so a cloud reads as a body with
+  // volume instead of one flat puff. Three bands keep the sky layered.
+  const tints = [0xffffff, 0xf5f2ea, 0xe9e5db, 0xffffff];
+  for (let c = 0; c < 18; c++) {
+    const band = c % 3; // 0 low, 1 mid, 2 high
+    const baseY = band === 0 ? 190 + rnd() * 80 : band === 1 ? 290 + rnd() * 100 : 410 + rnd() * 110;
     const ang = rnd() * Math.PI * 2;
     const rad = 300 + rnd() * 2200;
-    spr.position.set(Math.cos(ang) * rad, 280 + rnd() * 190, Math.sin(ang) * rad);
-    spr.scale.set(260 + rnd() * 380, 90 + rnd() * 110, 1);
-    spr.userData.drift = 1.5 + rnd() * 2.5;
-    group.add(spr);
+    const cx = Math.cos(ang) * rad;
+    const cz = Math.sin(ang) * rad;
+    const puffs = 4 + Math.floor(rnd() * 4);
+    for (let i = 0; i < puffs; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.32 + rnd() * 0.48,
+        depthWrite: false,
+        color: tints[Math.floor(rnd() * tints.length)],
+      });
+      const spr = new THREE.Sprite(mat);
+      spr.position.set(
+        cx + (rnd() - 0.5) * 320,
+        baseY + (rnd() - 0.5) * 70,
+        cz + (rnd() - 0.5) * 320,
+      );
+      spr.scale.set(200 + rnd() * 340, 70 + rnd() * 110, 1);
+      spr.userData.drift = 1.5 + rnd() * 2.5;
+      spr.userData.baseOpacity = mat.opacity;
+      group.add(spr);
+    }
   }
   scene.add(group);
   return group;
+}
+
+// Smoke column over the volcano crater: grey puffs rise, spread, fade and
+// loop, so the volcano reads as a volcano from any angle — including the
+// runway approach, where the peak sits behind Runway 27.
+function buildVolcanoSmoke(scene) {
+  const tex = makeCloudTexture();
+  const group = new THREE.Group();
+  group.name = 'VolcanoSmoke';
+  const peakY = terrainHeight(VOLCANO.x, VOLCANO.z);
+  const puffs = [];
+  for (let i = 0; i < 14; i++) {
+    const mat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      color: 0x8f8f8f,
+    });
+    const spr = new THREE.Sprite(mat);
+    spr.userData.phase = i / 14;
+    spr.userData.seed = (i * 0.37) % 1;
+    group.add(spr);
+    puffs.push(spr);
+  }
+  scene.add(group);
+  return { group, puffs, peakX: VOLCANO.x, peakZ: VOLCANO.z, peakY };
+}
+
+function updateVolcanoSmoke(smoke, t) {
+  for (const spr of smoke.puffs) {
+    const phase = (t * 0.016 + spr.userData.phase) % 1;
+    const wob = Math.sin(phase * 9 + spr.userData.seed * 12) * 14;
+    spr.position.set(
+      smoke.peakX + phase * 90 + wob,
+      smoke.peakY + 20 + phase * 300,
+      smoke.peakZ + phase * 40,
+    );
+    const s = 60 + phase * 150;
+    spr.scale.set(s, s * 0.55, 1);
+    spr.material.opacity = (1 - phase) * 0.55;
+  }
 }
 
 const SKY_MODES = {
@@ -251,6 +310,7 @@ export function createWorld(scene, mode = 'day') {
   const sea = buildSea(scene);
   const sky = buildSkyDome(scene);
   const clouds = buildCloudLayer(scene, 20261126);
+  const smoke = buildVolcanoSmoke(scene);
 
   const hemi = new THREE.HemisphereLight(0xbfdcff, 0x3d5c39, 0.85);
   scene.add(hemi);
@@ -274,6 +334,7 @@ export function createWorld(scene, mode = 'day') {
     seaBase: sea.basePositions,
     sky,
     clouds,
+    smoke,
     hemi,
     sun,
     mode: 'day',
@@ -291,6 +352,11 @@ export function createWorld(scene, mode = 'day') {
       hemi.groundColor.setHex(m.hemiGround);
       scene.fog.color.copy(m.fog);
       scene.background = null;
+      // Clouds warm up at dusk; the volcano smoke goes darker and warmer.
+      const cloudTint = this.mode === 'dusk' ? 0xffc9a8 : 0xffffff;
+      for (const spr of this.clouds.children) spr.material.color.setHex(cloudTint);
+      const smokeTint = this.mode === 'dusk' ? 0x7a6a66 : 0x8f8f8f;
+      for (const spr of this.smoke.puffs) spr.material.color.setHex(smokeTint);
     },
     update(dt, t, focus) {
       // Gentle sea swell.
@@ -309,6 +375,8 @@ export function createWorld(scene, mode = 'day') {
         spr.position.x += spr.userData.drift * dt;
         if (spr.position.x > 2600) spr.position.x = -2600;
       }
+      // The volcano keeps smoking.
+      updateVolcanoSmoke(this.smoke, t);
       // The shadow frustum follows the aircraft so landings stay crisp.
       if (focus) {
         this.sun.position.set(

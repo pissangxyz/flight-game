@@ -15,14 +15,28 @@ const params = new URLSearchParams(window.location.search);
 const SHOT = params.get('shot');
 const TIME_OF_DAY = params.get('t') === 'dusk' ? 'dusk' : 'day';
 const PHOTO_MODE = SHOT !== null;
+let timeMode = TIME_OF_DAY;
 
 // Screenshot staging: each shot places the aircraft mid-flight with the
 // instruments lit, so the frame is a real render of the running game.
+// camBack / camHeight / camLook tune the chase camera per shot when present.
+//   Shot 2 lines the runway up with the smoking volcano behind it, from low
+//   on the deck; shot 4 parks the plane ~230 m out from ring 3 at sunset,
+//   ring high in frame, sun still in it.
 const SHOT_PRESETS = {
   1: { pos: [250, 165, 950], yaw: Math.PI, speed: 62, throttle: 0.72, time: 'day' },
-  2: { pos: [250, 42, 1420], yaw: Math.PI, speed: 48, throttle: 0.55, time: 'day' },
+  2: {
+    pos: [384, 42, 1418],
+    yaw: -2.68,
+    speed: 48,
+    throttle: 0.55,
+    time: 'day',
+    camBack: 16,
+    camHeight: 4.2,
+    camLook: 40,
+  },
   3: { pos: [-9, 270, 232], yaw: -2.54, speed: 58, throttle: 0.68, time: 'day' },
-  4: { pos: [-500, 200, 600], yaw: -2.2, speed: 60, throttle: 0.7, time: 'dusk' },
+  4: { pos: [-497, 430, -272], yaw: -2.55, speed: 60, throttle: 0.7, time: 'dusk' },
 };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -44,6 +58,7 @@ const aircraftMesh = buildAircraft();
 scene.add(aircraftMesh.group);
 const plane = new Aircraft(aircraftMesh);
 const course = new Course(scene);
+course.setTimeOfDay(TIME_OF_DAY);
 const audio = new AudioEngine();
 const input = new Input();
 const hud = new Hud();
@@ -56,7 +71,8 @@ let shotApplied = false;
 let refuelShown = false;
 
 const overlays = bindOverlays({
-  onFly: () => startFlight(),
+  onFly: () => startFlight(false),
+  onFlyFree: () => startFlight(true),
   onRestart: () => restartFlight(),
   onResume: () => resumeFlight(),
   onMenu: () => showMenu(),
@@ -68,16 +84,22 @@ function showMenu() {
   hud.setBanner('LANGIT NUSANTARA');
 }
 
-function startFlight() {
+function startFlight(freeFly = false) {
   audio.ensure();
   course.reset();
+  course.setFreeFly(freeFly);
   plane.resetToRunway();
   missionTime = 0;
   state = 'flying';
   overlays.hideAll();
   hud.setBanner('');
-  hud.setObjective('TAKE OFF — THROTTLE UP WITH SHIFT, THEN FLY RING 1');
-  hud.showMessage('Throttle up with SHIFT — lift off past 65 knots', 5);
+  if (freeFly) {
+    hud.setObjective('FREE FLY — EXPLORE KEPULAUAN SENJA, NO RINGS');
+    hud.showMessage('Free Fly — no rings, no score, just fly. Land on Runway 27 to refuel', 5);
+  } else {
+    hud.setObjective('TAKE OFF — THROTTLE UP WITH SHIFT, THEN FLY RING 1');
+    hud.showMessage('Throttle up with SHIFT — lift off past 65 knots', 5);
+  }
 }
 
 function restartFlight() {
@@ -131,6 +153,15 @@ input.onMute = () => {
   audio.setMuted(!audio.muted);
   hud.showMessage(audio.muted ? 'Sound muted (M to unmute)' : 'Sound on', 2);
 };
+input.onTimeOfDay = () => {
+  timeMode = timeMode === 'day' ? 'dusk' : 'day';
+  world.setTimeOfDay(timeMode);
+  course.setTimeOfDay(timeMode);
+  hud.showMessage(
+    timeMode === 'dusk' ? 'Dusk — runway lights on' : 'Daylight — runway lights off',
+    2,
+  );
+};
 input.onAnyKey = () => audio.ensure();
 window.addEventListener('pointerdown', () => audio.ensure(), { once: true });
 
@@ -139,6 +170,7 @@ function applyShotPreset() {
   if (!preset || shotApplied) return;
   shotApplied = true;
   world.setTimeOfDay(preset.time);
+  course.setTimeOfDay(preset.time);
   plane.place(preset.pos[0], preset.pos[1], preset.pos[2], preset.yaw, preset.speed, preset.throttle);
   course.reset();
   // Pre-pass the rings the shot flies past, so the frame shows progress.
@@ -164,6 +196,16 @@ function applyShotPreset() {
   state = 'flying';
   overlays.hideAll();
   hud.setBanner('');
+  // Snap the chase camera into place: headless renders run at a low frame
+  // rate, so the camera's lerp would otherwise still be catching up when
+  // the screenshot is taken, and the plane would sit off-centre.
+  const camBack = preset.camBack ?? 17;
+  const camHeight = preset.camHeight ?? 5.2;
+  camPos
+    .copy(plane.position)
+    .addScaledVector(plane.forward, -camBack)
+    .add(new THREE.Vector3(0, camHeight, 0));
+  camera.position.copy(camPos);
 }
 
 // Chase camera: settles behind and above the aircraft, rolls with its bank.
@@ -183,11 +225,22 @@ function updateCamera(dt) {
   }
   const desired = new THREE.Vector3()
     .copy(plane.position)
-    .addScaledVector(fwd, -17)
-    .add(new THREE.Vector3(0, 5.2, 0));
+    .addScaledVector(fwd, -(PHOTO_MODE && SHOT_PRESETS[SHOT]?.camBack ? SHOT_PRESETS[SHOT].camBack : 17))
+    .add(
+      new THREE.Vector3(
+        0,
+        PHOTO_MODE && SHOT_PRESETS[SHOT]?.camHeight ? SHOT_PRESETS[SHOT].camHeight : 5.2,
+        0,
+      ),
+    );
   camPos.lerp(desired, dampFactor(4.5, dt));
   camera.position.copy(camPos);
-  camTarget.copy(plane.position).addScaledVector(fwd, 34);
+  camTarget
+    .copy(plane.position)
+    .addScaledVector(
+      fwd,
+      PHOTO_MODE && SHOT_PRESETS[SHOT]?.camLook ? SHOT_PRESETS[SHOT].camLook : 34,
+    );
   camTarget.y += 1.2;
   camera.lookAt(camTarget);
   camera.rotateZ(plane.roll * 0.32);
@@ -226,6 +279,8 @@ function animate() {
       audio.chime();
       hud.showMessage(`RING ${event.index} CLEAR — +100`, 2.5);
     }
+    const hard = plane.hardLanding;
+    plane.hardLanding = 0;
     if (event?.type === 'landed' && course.landedAfterRings) {
       audio.thud();
       completeFlight();
@@ -233,7 +288,17 @@ function animate() {
       if (!refuelShown) {
         refuelShown = true;
         plane.fuel = 1;
-        hud.showMessage('TOUCHDOWN — fuel topped up', 2.5);
+        hud.showMessage(
+          hard > 0
+            ? `HARD LANDING — AIRFRAME DAMAGED, HULL ${Math.round(plane.hull * 100)}% — fuel topped up`
+            : 'TOUCHDOWN — fuel topped up',
+          3,
+        );
+      } else if (hard > 0) {
+        hud.showMessage(
+          `HARD LANDING — AIRFRAME DAMAGED, HULL ${Math.round(plane.hull * 100)}%`,
+          3,
+        );
       }
     }
     if (!plane.grounded) refuelShown = false;

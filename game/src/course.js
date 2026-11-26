@@ -52,6 +52,22 @@ function makeRunwayTexture() {
   return tex;
 }
 
+function makeGlowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,190,80,0.9)');
+  g.addColorStop(0.35, 'rgba(255,170,60,0.35)');
+  g.addColorStop(1, 'rgba(255,160,40,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function buildRunway(scene) {
   const group = new THREE.Group();
   group.name = 'RunwaySenja';
@@ -65,21 +81,38 @@ function buildRunway(scene) {
   strip.receiveShadow = true;
   group.add(strip);
 
-  // Edge lights: small warm lamps along both sides.
+  // Edge lights: small warm lamps along both sides. At dusk they burn
+  // brighter and each grows a glow halo, so the strip reads lit from afar.
   const lampGeo = new THREE.SphereGeometry(0.55, 8, 8);
   const lampMat = new THREE.MeshStandardMaterial({
     color: 0x332200,
     emissive: 0xffb020,
     emissiveIntensity: 2.2,
   });
+  const glowTex = makeGlowTexture();
+  const halos = [];
   for (let i = 0; i <= 10; i++) {
     const z = RUNWAY.z - RUNWAY.length / 2 + (i * RUNWAY.length) / 10;
     for (const side of [-1, 1]) {
       const lamp = new THREE.Mesh(lampGeo, lampMat);
       lamp.position.set(RUNWAY.x + side * (RUNWAY.width / 2 + 2), y + 0.6, z);
       group.add(lamp);
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      halo.scale.set(7, 7, 1);
+      halo.position.copy(lamp.position);
+      group.add(halo);
+      halos.push(halo);
     }
   }
+  group.userData.lights = { lampMat, halos };
 
   // Windsock on a pole beside the runway.
   const pole = new THREE.Mesh(
@@ -177,6 +210,27 @@ export class Course {
     this.score = 0;
     this.ringsPassed = 0;
     this.landedAfterRings = false;
+    this.freeFly = false;
+  }
+
+  // Dusk switches the runway lights on: lamps burn brighter, halos appear.
+  setTimeOfDay(mode) {
+    const { lampMat, halos } = this.runwayGroup.userData.lights;
+    const dusk = mode === 'dusk';
+    lampMat.emissiveIntensity = dusk ? 4.5 : 2.2;
+    for (const halo of halos) halo.material.opacity = dusk ? 0.9 : 0;
+  }
+
+  // Free Fly: rings hidden, no scoring, just fly the islands. Landing still
+  // refuels, so it is a relaxed way to learn the plane.
+  setFreeFly(on) {
+    this.freeFly = on;
+    for (const ring of this.rings) ring.group.visible = !on;
+    if (on) {
+      this.nextRing = 0;
+      this.ringsPassed = 0;
+      this.score = 0;
+    }
   }
 
   reset() {
@@ -184,8 +238,10 @@ export class Course {
     this.score = 0;
     this.ringsPassed = 0;
     this.landedAfterRings = false;
+    this.freeFly = false;
     for (const ring of this.rings) {
       ring.passed = false;
+      ring.group.visible = true;
       ring.torus.material.emissive.setHex(0xffb020);
       ring.torus.material.emissiveIntensity = 1.6;
       ring.beam.visible = true;
@@ -213,6 +269,8 @@ export class Course {
         ring.torus.material.emissiveIntensity = 1.35 + Math.sin(t * 2.2 + ring.bobPhase) * 0.45;
       }
     }
+    // Free Fly has no rings to score and no finish line.
+    if (this.freeFly) return null;
     const target = this.targetRing;
     if (target && !plane.crashed) {
       const dx = plane.position.x - target.group.position.x;

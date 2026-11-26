@@ -25,6 +25,8 @@ export class Hud {
       throttleVal: $('hud-throttle-val'),
       fuelFill: $('hud-fuel-fill'),
       fuelVal: $('hud-fuel-val'),
+      hullFill: $('hud-hull-fill'),
+      hullVal: $('hud-hull-val'),
       score: $('hud-score'),
       rings: $('hud-rings'),
       objective: $('hud-objective'),
@@ -79,9 +81,23 @@ export class Hud {
       els.fuelFill.classList.toggle('low', fuel < 25);
     }
     if (els.fuelVal) els.fuelVal.textContent = fuel + '%';
+    const hull = Math.round(plane.hull * 100);
+    if (els.hullFill) {
+      els.hullFill.style.width = hull + '%';
+      els.hullFill.classList.toggle('low', hull < 30);
+    }
+    if (els.hullVal) els.hullVal.textContent = hull + '%';
     if (els.score) els.score.textContent = String(course.score).padStart(4, '0');
-    if (els.rings) els.rings.textContent = course.ringsPassed + ' / ' + course.rings.length;
+    if (els.rings) {
+      els.rings.textContent = course.freeFly
+        ? '— / —'
+        : course.ringsPassed + ' / ' + course.rings.length;
+    }
     this.drawAttitude(plane);
+    if (course.freeFly && state === 'flying') {
+      this.setObjective('FREE FLY — EXPLORE KEPULAUAN SENJA');
+      return;
+    }
     const target = course.targetInfo(plane);
     if (target && state === 'flying') {
       this.setObjective(
@@ -177,6 +193,7 @@ export function bindOverlays(callbacks) {
     }
   };
   document.getElementById('btn-fly')?.addEventListener('click', () => callbacks.onFly());
+  document.getElementById('btn-fly-free')?.addEventListener('click', () => callbacks.onFlyFree());
   document.getElementById('btn-restart')?.addEventListener('click', () => callbacks.onRestart());
   document.getElementById('btn-again')?.addEventListener('click', () => callbacks.onRestart());
   document.getElementById('btn-resume')?.addEventListener('click', () => callbacks.onResume());

@@ -27,9 +27,13 @@ script, library, sound and font is a file under `game/`, zero network requests.
 | SHIFT / CTRL | throttle up / down |
 | Mouse | look / steer (drag) |
 | C | chase / cockpit camera |
+| T | day / dusk (runway lights glow at dusk) |
 | P | pause |
 | M | mute |
 | R | fly again after a crash or landing |
+
+From the menu you can also pick **FREE FLY — NO RINGS**: no scoring, just
+explore the islands (landing on Runway 27 still refuels).
 
 ## What's inside
 
@@ -37,10 +41,14 @@ script, library, sound and font is a file under `game/`, zero network requests.
   tape, throttle, fuel, score, rings, attitude indicator) and overlays.
 - `game/src/main.js` — game loop, chase/cockpit camera, photo-mode staging.
 - `game/src/terrain.js` — procedural archipelago: seeded islands, volcano with
-  crater, sea, sky dome, sun and clouds.
+  crater and a drifting smoke column, sea, sky dome, sun and layered
+  volumetric clouds (warm at dusk).
 - `game/src/aircraft.js` — the *Elang Laut* bush plane (built from primitives)
   and its flight model: lift, stall, ground effect, landing and crash checks.
-- `game/src/course.js` — Runway 27 and the eight golden rings of the sortie.
+  A hard touchdown on the strip damages the hull instead of ending the
+  sortie; the hull breaks apart after repeated abuse.
+- `game/src/course.js` — Runway 27 (edge lights glow at dusk) and the eight
+  golden rings of the sortie, plus the Free Fly mode (rings hidden, no score).
 - `game/src/hud.js` — instruments, heading tape, messages and banners.
 - `game/src/audio.js` — WebAudio synth engine drone, wind, ring chimes.
 - `game/src/input.js` — keyboard + mouse controls.
@@ -54,7 +62,9 @@ script, library, sound and font is a file under `game/`, zero network requests.
 
 - Thread all 8 rings in order — each one is +100 points.
 - Fuel burns with throttle; land gently on Runway 27 to refuel.
-- Run out of fuel, stall into the sea, or fly into terrain and the sortie ends.
+- A hard landing on the strip costs hull (25%+); lose the hull and the
+  airframe breaks apart. Run out of fuel, stall into the sea, or fly into
+  terrain and the sortie ends.
 - Land on Runway 27 after the last ring to complete the flight (+time bonus).
 
 Original idea, art, sounds and names — no commercial game copied.
