@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Langit Nusantara — Island Hopper</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="game-canvas"></div>
+
+<!-- Flight HUD -->
+<div id="hud">
+  <div class="hud-panel hud-left">
+    <div class="hud-row"><span class="hud-label">AIRSPEED</span><span class="hud-value"><span id="hud-speed">0</span><span class="hud-unit"> kt</span></span></div>
+    <div class="hud-row"><span class="hud-label">ALTITUDE</span><span class="hud-value"><span id="hud-alt">0</span><span class="hud-unit"> ft</span></span></div>
+    <div class="hud-row"><span class="hud-label">VERT SPEED</span><span class="hud-value"><span id="hud-vs">+0</span><span class="hud-unit"> fpm</span></span></div>
+  </div>
+
+  <div class="hud-panel hud-center">
+    <div id="hud-tape" class="hud-tape"></div>
+    <div id="hud-hdg" class="hud-hdg">360°</div>
+    <div id="hud-objective" class="hud-objective">TAKE OFF — THROTTLE UP WITH SHIFT</div>
+  </div>
+
+  <div class="hud-panel hud-right">
+    <div class="hud-row"><span class="hud-label">THROTTLE</span><span class="hud-value" id="hud-throttle-val">0%</span></div>
+    <div class="hud-bar"><div id="hud-throttle-fill" class="hud-fill throttle"></div></div>
+    <div class="hud-row"><span class="hud-label">FUEL</span><span class="hud-value" id="hud-fuel-val">100%</span></div>
+    <div class="hud-bar"><div id="hud-fuel-fill" class="hud-fill fuel"></div></div>
+    <div class="hud-row"><span class="hud-label">SCORE</span><span class="hud-value" id="hud-score">0000</span></div>
+    <div class="hud-row"><span class="hud-label">RINGS</span><span class="hud-value" id="hud-rings">0 / 8</span></div>
+  </div>
+
+  <div class="hud-att-wrap">
+    <canvas id="hud-att" width="120" height="120"></canvas>
+    <div class="hud-att-label">ATTITUDE</div>
+  </div>
+
+  <div id="hud-message" class="hud-message"></div>
+  <div id="hud-banner" class="hud-banner">LANGIT NUSANTARA</div>
+  <div class="hud-controls">W/S pitch · A/D bank · SHIFT/CTRL throttle · C camera · P pause · M mute</div>
+</div>
+
+<!-- Menu overlay -->
+<div id="overlay-menu" class="overlay">
+  <div class="overlay-card">
+    <div class="overlay-kicker">MAKE.FUN · BEST FLIGHT GAME</div>
+    <h1>LANGIT<br>NUSANTARA</h1>
+    <div class="overlay-sub">Island Hopper — fly the Elang Laut across Kepulauan Senja</div>
+    <p class="overlay-text">Eight golden rings wait over the volcano, the islets and the open sea.
+      Thread them all, then bring her home to Runway 27. Watch your fuel —
+      a gentle touchdown tops the tanks up.</p>
+    <div class="controls-grid">
+      <div><b>W / ↑</b><span>pitch up</span></div>
+      <div><b>S / ↓</b><span>pitch down</span></div>
+      <div><b>A / ←</b><span>bank left</span></div>
+      <div><b>D / →</b><span>bank right</span></div>
+      <div><b>SHIFT</b><span>throttle up</span></div>
+      <div><b>CTRL</b><span>throttle down</span></div>
+      <div><b>C</b><span>chase / cockpit</span></div>
+      <div><b>P</b><span>pause</span></div>
+    </div>
+    <button id="btn-fly" class="btn-primary">FLY THE SORTIE</button>
+    <div class="overlay-foot">An original game · no network · keyboard + mouse</div>
+  </div>
+</div>
+
+<!-- Crash overlay -->
+<div id="overlay-crash" class="overlay hidden">
+  <div class="overlay-card">
+    <div class="overlay-kicker">SORTIE OVER</div>
+    <h2 id="crash-reason">Flew into terrain</h2>
+    <p class="overlay-text">Score <b id="crash-score">0000</b> · the Elang Laut will fly again.</p>
+    <button id="btn-restart" class="btn-primary">FLY AGAIN (R)</button>
+  </div>
+</div>
+
+<!-- Complete overlay -->
+<div id="overlay-complete" class="overlay hidden">
+  <div class="overlay-card">
+    <div class="overlay-kicker">SORTIE COMPLETE</div>
+    <h2>Welcome home, Captain</h2>
+    <p class="overlay-text"><span id="complete-detail">8 rings cleared · landed on Runway 27</span></p>
+    <div class="complete-stats">
+      <div><span class="hud-label">SCORE</span><b id="complete-score">0000</b></div>
+      <div><span class="hud-label">TIME</span><b id="complete-time">0:00</b></div>
+    </div>
+    <button id="btn-again" class="btn-primary">FLY AGAIN (R)</button>
+  </div>
+</div>
+
+<!-- Pause overlay -->
+<div id="overlay-paused" class="overlay hidden">
+  <div class="overlay-card">
+    <div class="overlay-kicker">PAUSED</div>
+    <h2>Holding pattern</h2>
+    <button id="btn-resume" class="btn-primary">RESUME (P)</button>
+    <button id="btn-menu" class="btn-secondary">BACK TO MENU</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
