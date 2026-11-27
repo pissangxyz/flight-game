@@ -15,6 +15,8 @@ const ISLANDS = [
   { x: -1400, z: 1000, r: 620, h: 120 }, // west islet
   { x: 900, z: -1300, r: 520, h: 95 }, // north islet
   { x: -300, z: 1750, r: 420, h: 70 }, // south sandbar islet
+  { x: 1950, z: 200, r: 380, h: 105 }, // far-east rocky islet, off the course
+  { x: -1950, z: -1150, r: 420, h: 130 }, // far north-west peak islet, off the course
 ];
 
 const VOLCANO = { x: -650, z: -650, r: 520, cone: 210, craterR: 115, craterDepth: 75 };
@@ -79,11 +81,53 @@ function colorForHeight(h, slope, out) {
   if (h > 300) return out.setHex(0x8a7a63); // volcanic rock
   if (h > 120) return out.setHex(0x3d7a33); // high jungle
   const g = 0.42 + 0.2 * fbm2D(h * 0.31, h * 0.17, 2);
-  return out.setRGB(0.23 * g + 0.08, 0.52 * g + 0.12, 0.2 * g + 0.05);
+  return out.setRGB(0.2 * g + 0.05, 0.56 * g + 0.1, 0.16 * g + 0.03);
+}
+
+// Per-pixel grain for the terrain: a near-white noise canvas multiplied over
+// the vertex colours, so the ground has crisp texture at every distance —
+// vertex colours alone (17 m apart) cannot carry near-field detail.
+function makeTerrainDetailTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f2f2f2';
+  ctx.fillRect(0, 0, 256, 256);
+  let s = 20261127;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  // Soft blotches: darker and lighter patches at a few metres per tile.
+  for (let i = 0; i < 220; i++) {
+    const x = rnd() * 256;
+    const y = rnd() * 256;
+    const r = 4 + rnd() * 22;
+    const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+    const dark = rnd() > 0.5;
+    g.addColorStop(0, dark ? 'rgba(110,110,110,0.16)' : 'rgba(255,255,255,0.14)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  // Fine grain dots.
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = `rgba(80,80,80,${0.05 + rnd() * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(rnd() * 256, rnd() * 256, 0.5 + rnd() * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(48, 48);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function buildIslandTerrain(scene) {
-  const segments = 180;
+  const segments = 256;
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
@@ -100,15 +144,21 @@ function buildIslandTerrain(scene) {
     const hz = terrainHeight(x, z + step) - terrainHeight(x, z - step);
     const slope = clamp(Math.hypot(hx, hz) / (2 * step) / 1.4, 0, 1);
     colorForHeight(h, slope, c);
-    // Slight per-vertex brightness jitter so flat areas are not banded.
+    // Two layers of mottling so flat grass is not one smooth wash: broad
+    // jungle patches plus a fine speckle that reads as texture, not blur.
+    const patch = 0.88 + 0.24 * fbm2D(x * 0.0035 + 1.7, z * 0.0035 + 4.2, 2);
+    const speck = 0.88 + 0.24 * fbm2D(x * 0.05 + 3.1, z * 0.05 + 8.7, 2);
+    const grain = 0.92 + 0.16 * fbm2D(x * 0.15 + 5.9, z * 0.15 + 1.3, 2);
     const j = 0.94 + 0.12 * fbm2D(x * 0.01, z * 0.01, 2);
-    colors[i * 3] = c.r * j;
-    colors[i * 3 + 1] = c.g * j;
-    colors[i * 3 + 2] = c.b * j;
+    const m = patch * speck * grain * j;
+    colors[i * 3] = c.r * m;
+    colors[i * 3 + 1] = c.g * m;
+    colors[i * 3 + 2] = c.b * m;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({
+    map: makeTerrainDetailTexture(),
     vertexColors: true,
     flatShading: true,
     roughness: 0.95,
@@ -121,15 +171,62 @@ function buildIslandTerrain(scene) {
   return mesh;
 }
 
+// Subtle streak-and-sparkle texture for the sea, so the water reads as
+// water instead of one flat blue sheet. Same canvas feeds the colour map
+// and the bump map; the sun catches the bumps as moving sparkle.
+function makeSeaTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#14739c';
+  ctx.fillRect(0, 0, 256, 256);
+  let s = 20261127;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  // Soft lighter streaks, like wind lanes on the water.
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * 256;
+    const y = rnd() * 256;
+    const len = 20 + rnd() * 70;
+    const a = rnd() * Math.PI;
+    ctx.strokeStyle = rnd() > 0.5 ? 'rgba(190,230,245,0.10)' : 'rgba(8,60,90,0.12)';
+    ctx.lineWidth = 1 + rnd() * 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  // Bright sparkle dots.
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = `rgba(220,245,255,${0.05 + rnd() * 0.16})`;
+    ctx.beginPath();
+    ctx.arc(rnd() * 256, rnd() * 256, 0.6 + rnd() * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(22, 22);
+  return tex;
+}
+
 function buildSea(scene) {
-  const geo = new THREE.PlaneGeometry(11000, 11000, 48, 48);
+  const geo = new THREE.PlaneGeometry(11000, 11000, 96, 96);
   geo.rotateX(-Math.PI / 2);
+  const seaTex = makeSeaTexture();
   const mat = new THREE.MeshPhongMaterial({
-    color: 0x14739c,
-    shininess: 140,
-    specular: 0x99ddff,
+    map: seaTex,
+    bumpMap: seaTex,
+    bumpScale: 0.7,
+    color: 0xffffff,
+    shininess: 180,
+    specular: 0xaaddff,
     transparent: true,
-    opacity: 0.94,
+    opacity: 0.96,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = SEA_LEVEL;
@@ -326,7 +423,7 @@ export function createWorld(scene, mode = 'day') {
   sun.shadow.bias = -0.0006;
   scene.add(sun);
   scene.add(sun.target);
-  scene.fog = new THREE.Fog(0xcfe0ea, 900, 5200);
+  scene.fog = new THREE.Fog(0xcfe0ea, 1800, 6500);
 
   const world = {
     terrain,

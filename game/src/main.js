@@ -14,6 +14,7 @@ import { clamp, dampFactor, DEG } from './util.js';
 const params = new URLSearchParams(window.location.search);
 const SHOT = params.get('shot');
 const TIME_OF_DAY = params.get('t') === 'dusk' ? 'dusk' : 'day';
+const COCKPIT = params.get('cam') === 'cockpit';
 const PHOTO_MODE = SHOT !== null;
 let timeMode = TIME_OF_DAY;
 
@@ -45,7 +46,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.getElementById('game-canvas').appendChild(renderer.domElement);
 
@@ -319,6 +320,7 @@ window.addEventListener('resize', () => {
 });
 
 if (PHOTO_MODE) {
+  if (COCKPIT) cameraMode = 'cockpit';
   applyShotPreset();
 } else {
   showMenu();

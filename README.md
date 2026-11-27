@@ -67,4 +67,14 @@ explore the islands (landing on Runway 27 still refuels).
   terrain and the sortie ends.
 - Land on Runway 27 after the last ring to complete the flight (+time bonus).
 
+## v3 — sharpness polish (2026-11-27)
+
+Screenshots re-rendered at 1920×1080 (deviceScaleFactor 2 capture, JPEG
+quality 88) and the world itself got sharper: a per-pixel terrain detail
+texture (seeded noise, multiplied over the vertex colours), stronger
+mottling on grass/rock/snow, a procedural sea texture with wind-lane
+streaks and sparkle, less fog haze and higher contrast, and a cockpit
+photo mode (`?cam=cockpit`). The cockpit shot was tried and dropped — the
+propeller reads as a black bar in frame — so shot 3 stays chase view.
+
 Original idea, art, sounds and names — no commercial game copied.
